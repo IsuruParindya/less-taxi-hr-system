@@ -51,7 +51,7 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
         </button>
         {user && (
           <div className="hidden text-right sm:block">
-            <p className="text-sm font-medium text-slate-900">{user.name}</p>
+            <p className="text-sm font-medium text-slate-900">{user.fullName}</p>
             <p className="text-xs text-slate-500 capitalize">{user.role} &middot; {user.department}</p>
           </div>
         )}

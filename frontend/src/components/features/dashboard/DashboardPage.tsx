@@ -65,7 +65,7 @@ export function DashboardPage() {
   if (!user) return null;
 
   if (user.role === "admin") return <AdminDashboard employees={employees} todayRecords={todayRecords} />;
-  return <EmployeeDashboard userName={user.name} todayRecords={todayRecords} myRecords={myRecords} />;
+  return <EmployeeDashboard userName={user.fullName} todayRecords={todayRecords} myRecords={myRecords} />;
 }
 
 function AdminDashboard({ employees, todayRecords }: { employees: Employee[]; todayRecords: AttendanceRecord[] }) {

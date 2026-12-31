@@ -7,21 +7,18 @@ import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import type { Employee, Role, EmployeeStatus } from "@/types";
+import type { Employee } from "@/types";
 import { DEPARTMENTS, POSITIONS } from "@/types";
+import { fullName as makeFullName } from "@/lib/utils";
 
 export interface EmployeeFormValues {
-  firstName: string;
-  lastName: string;
+  employeeId: string;
+  fullName: string;
   email: string;
   phone: string;
   department: string;
-  position: string;
-  role: Role;
-  status: EmployeeStatus;
-  joinDate: string;
-  address: string;
-  emergencyContact: string;
+  designation: string;
+  tempPassword: string;
 }
 
 export function EmployeeForm({
@@ -34,51 +31,52 @@ export function EmployeeForm({
   submitLabel: string;
 }) {
   const router = useRouter();
+  const isCreate = !initial?.id;
   const [values, setValues] = useState<EmployeeFormValues>({
-    firstName: initial?.firstName || "",
-    lastName: initial?.lastName || "",
+    employeeId: initial?.employeeId || "",
+    fullName: makeFullName(initial?.firstName || "", initial?.lastName || ""),
     email: initial?.email || "",
     phone: initial?.phone || "",
     department: initial?.department || "",
-    position: initial?.position || "",
-    role: initial?.role || "employee",
-    status: initial?.status || "active",
-    joinDate: initial?.joinDate || new Date().toISOString().slice(0, 10),
-    address: initial?.address || "",
-    emergencyContact: initial?.emergencyContact || "",
+    designation: initial?.position || "",
+    tempPassword: "",
   });
   const [errors, setErrors] = useState<Partial<Record<keyof EmployeeFormValues, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const set = (field: keyof EmployeeFormValues, value: string) => {
-    setValues((v) => ({ ...v, [field]: value }));
-    setErrors((e) => ({ ...e, [field]: undefined }));
+    setValues((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
   const validate = (): boolean => {
     const next: Partial<Record<keyof EmployeeFormValues, string>> = {};
-    if (!values.firstName.trim()) next.firstName = "First name is required.";
-    if (!values.lastName.trim()) next.lastName = "Last name is required.";
+    if (isCreate && !values.employeeId.trim()) next.employeeId = "Employee ID is required.";
+    if (!values.fullName.trim()) next.fullName = "Full name is required.";
     if (!values.email.trim()) next.email = "Email is required.";
-    else if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(values.email)) next.email = "Enter a valid email address.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) next.email = "Enter a valid email address.";
     if (!values.phone.trim()) next.phone = "Phone number is required.";
     if (!values.department) next.department = "Department is required.";
-    if (!values.position) next.position = "Position is required.";
-    if (!values.joinDate) next.joinDate = "Join date is required.";
+    if (!values.designation) next.designation = "Position is required.";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setFormError(null);
     if (!validate()) return;
     setLoading(true);
     try {
-      await onSubmit({ ...values, email: values.email.trim().toLowerCase() });
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      await onSubmit({
+        ...values,
+        employeeId: values.employeeId.trim(),
+        fullName: values.fullName.trim(),
+        email: values.email.trim().toLowerCase(),
+      });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -95,12 +93,51 @@ export function EmployeeForm({
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Input label="First name *" name="firstName" value={values.firstName} onChange={(e) => set("firstName", e.target.value)} error={errors.firstName} placeholder="e.g. Sarah" />
-            <Input label="Last name *" name="lastName" value={values.lastName} onChange={(e) => set("lastName", e.target.value)} error={errors.lastName} placeholder="e.g. Johnson" />
-            <Input label="Email address *" name="email" type="email" value={values.email} onChange={(e) => set("email", e.target.value)} error={errors.email} placeholder="name@lesstaxi.com" />
-            <Input label="Phone number *" name="phone" value={values.phone} onChange={(e) => set("phone", e.target.value)} error={errors.phone} placeholder="+1 (555) 000-0000" />
-            <Input label="Address" name="address" value={values.address} onChange={(e) => set("address", e.target.value)} placeholder="Street, city, state" />
-            <Input label="Emergency contact" name="emergencyContact" value={values.emergencyContact} onChange={(e) => set("emergencyContact", e.target.value)} placeholder="Name / phone" />
+            {isCreate && (
+              <Input
+                label="Employee ID *"
+                name="employeeId"
+                value={values.employeeId}
+                onChange={(event) => set("employeeId", event.target.value)}
+                error={errors.employeeId}
+                placeholder="e.g. LT-1001"
+              />
+            )}
+            <Input
+              label="Full name *"
+              name="fullName"
+              value={values.fullName}
+              onChange={(event) => set("fullName", event.target.value)}
+              error={errors.fullName}
+              placeholder="e.g. Sarah Johnson"
+            />
+            <Input
+              label="Email address *"
+              name="email"
+              type="email"
+              value={values.email}
+              onChange={(event) => set("email", event.target.value)}
+              error={errors.email}
+              placeholder="name@lesstaxi.com"
+            />
+            <Input
+              label="Phone number *"
+              name="phone"
+              value={values.phone}
+              onChange={(event) => set("phone", event.target.value)}
+              error={errors.phone}
+              placeholder="+1 (555) 000-0000"
+            />
+            {isCreate && (
+              <Input
+                label="Temporary password (optional)"
+                name="tempPassword"
+                type="password"
+                autoComplete="new-password"
+                value={values.tempPassword}
+                onChange={(event) => set("tempPassword", event.target.value)}
+              />
+            )}
           </div>
         </CardContent>
       </Card>
@@ -108,7 +145,7 @@ export function EmployeeForm({
       <Card>
         <CardHeader>
           <CardTitle>Employment Details</CardTitle>
-          <p className="mt-1 text-sm text-slate-500">Role, department, and employment status.</p>
+          <p className="mt-1 text-sm text-slate-500">Department and position details.</p>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -116,41 +153,20 @@ export function EmployeeForm({
               label="Department *"
               name="department"
               value={values.department}
-              onChange={(e) => set("department", e.target.value)}
+              onChange={(event) => set("department", event.target.value)}
               error={errors.department}
               placeholder="Select department"
-              options={DEPARTMENTS.map((d) => ({ value: d, label: d }))}
+              options={DEPARTMENTS.map((department) => ({ value: department, label: department }))}
             />
             <Select
               label="Position *"
-              name="position"
-              value={values.position}
-              onChange={(e) => set("position", e.target.value)}
-              error={errors.position}
+              name="designation"
+              value={values.designation}
+              onChange={(event) => set("designation", event.target.value)}
+              error={errors.designation}
               placeholder="Select position"
-              options={POSITIONS.map((p) => ({ value: p, label: p }))}
+              options={POSITIONS.map((position) => ({ value: position, label: position }))}
             />
-            <Select
-              label="System role *"
-              name="role"
-              value={values.role}
-              onChange={(e) => set("role", e.target.value as Role)}
-              options={[
-                { value: "employee", label: "Employee" },
-                { value: "admin", label: "Administrator" },
-              ]}
-            />
-            <Select
-              label="Status *"
-              name="status"
-              value={values.status}
-              onChange={(e) => set("status", e.target.value as EmployeeStatus)}
-              options={[
-                { value: "active", label: "Active" },
-                { value: "inactive", label: "Inactive" },
-              ]}
-            />
-            <Input label="Join date *" name="joinDate" type="date" value={values.joinDate} onChange={(e) => set("joinDate", e.target.value)} error={errors.joinDate} />
           </div>
         </CardContent>
       </Card>

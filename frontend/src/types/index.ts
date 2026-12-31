@@ -25,6 +25,47 @@ export interface AttendanceSession {
   note?: string;
 }
 
+export interface AttendanceApiSession {
+  _id: string;
+  userId: string;
+  date: string;
+  checkIn: string;
+  checkOut: string | null;
+}
+
+export interface TodayAttendance {
+  date: string;
+  isCheckedIn: boolean;
+  activeSession: AttendanceApiSession | null;
+  sessions: AttendanceApiSession[];
+  totalHours: number;
+}
+
+export interface MonthlyReportSession {
+  id: string;
+  checkIn: string;
+  checkOut: string | null;
+  hours: number;
+}
+
+export interface DailyAttendanceReport {
+  date: string;
+  sessions: MonthlyReportSession[];
+  totalHours: number;
+}
+
+export interface MonthlyAttendanceReport {
+  employee: {
+    _id?: string;
+    employeeId?: string;
+    fullName?: string;
+    department?: string;
+  };
+  month: string;
+  dailyReport: DailyAttendanceReport[];
+  totalMonthlyHours: number;
+}
+
 export type AttendanceStatus = 'present' | 'in_progress' | 'completed' | 'absent';
 
 export interface AttendanceRecord {
@@ -47,8 +88,20 @@ export interface User {
   avatarColor?: string;
 }
 
+export interface AuthUser {
+  id: string;
+  employeeId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  department: string;
+  designation: string;
+  role: Role;
+  mustChangePassword: boolean;
+}
+
 export interface AuthState {
-  user: User | null;
+  user: AuthUser | null;
   isAuthenticated: boolean;
 }
 
@@ -81,17 +134,6 @@ export interface AttendanceFilters {
   dateFrom?: string;
   dateTo?: string;
   status?: AttendanceStatus | 'all';
-}
-
-export interface MonthlyReportRow {
-  employeeId: string;
-  employeeName: string;
-  department: string;
-  totalDays: number;
-  totalMinutes: number;
-  totalHours: number;
-  averageHoursPerDay: number;
-  sessionsCount: number;
 }
 
 export interface DashboardStats {

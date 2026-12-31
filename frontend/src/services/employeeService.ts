@@ -1,119 +1,102 @@
-﻿import type { Employee, EmployeeFilters } from "@/types";
-import { MOCK_EMPLOYEES } from "@/data/mock";
-import { STORAGE_KEYS, loadFromStorage, saveToStorage, delay } from "@/lib/storage";
-import { uid, fullName } from "@/lib/utils";
-// import { api } from "@/lib/api"; // Ready for backend: /employees endpoints
+import type { Employee, EmployeeFilters, Role } from "@/types";
+import { api } from "@/lib/api";
 
-function seed(): Employee[] {
-  const existing = loadFromStorage<Employee[] | null>(STORAGE_KEYS.EMPLOYEES, null);
-  if (existing && existing.length > 0) return existing;
-  saveToStorage(STORAGE_KEYS.EMPLOYEES, MOCK_EMPLOYEES);
-  return [...MOCK_EMPLOYEES];
+interface EmployeeRecord {
+  _id: string;
+  employeeId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  department: string;
+  designation: string;
+  role: Role;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
-function persist(list: Employee[]) {
-  saveToStorage(STORAGE_KEYS.EMPLOYEES, list);
+export interface EmployeeCreateInput {
+  employeeId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  department: string;
+  designation: string;
+  tempPassword?: string;
 }
 
-function nextEmployeeCode(list: Employee[]): string {
-  const nums = list
-    .map((e) => parseInt(e.employeeId.replace(/\D/g, ""), 10))
-    .filter((n) => !Number.isNaN(n));
-  const next = (nums.length ? Math.max(...nums) : 1000) + 1;
-  return `LT-${next}`;
+export type EmployeeUpdateInput = Partial<
+  Pick<EmployeeCreateInput, "fullName" | "email" | "phone" | "department" | "designation">
+> & { isActive?: boolean };
+
+export interface EmployeeCreateResult {
+  employee: Employee;
+  temporaryPassword: string;
 }
 
-export type EmployeeInput = Omit<Employee, "id" | "employeeId"> & { employeeId?: string };
+function mapEmployee(record: EmployeeRecord): Employee {
+  const [firstName = "", ...lastNameParts] = record.fullName.trim().split(/\s+/);
+  return {
+    id: record._id,
+    employeeId: record.employeeId,
+    firstName,
+    lastName: lastNameParts.join(" "),
+    email: record.email,
+    phone: record.phone,
+    department: record.department,
+    position: record.designation,
+    role: record.role,
+    status: record.isActive ? "active" : "inactive",
+    joinDate: record.createdAt,
+  };
+}
 
 export const employeeService = {
   async list(filters?: EmployeeFilters): Promise<Employee[]> {
-    await delay(350);
-    let list = seed();
-    if (filters?.search) {
-      const q = filters.search.toLowerCase().trim();
-      list = list.filter((e) => {
-        const name = fullName(e.firstName, e.lastName).toLowerCase();
-        return (
-          name.includes(q) ||
-          e.email.toLowerCase().includes(q) ||
-          e.employeeId.toLowerCase().includes(q) ||
-          e.department.toLowerCase().includes(q) ||
-          e.position.toLowerCase().includes(q)
-        );
-      });
-    }
-    if (filters?.department && filters.department !== "all") {
-      list = list.filter((e) => e.department === filters.department);
-    }
-    if (filters?.status && filters.status !== "all") {
-      list = list.filter((e) => e.status === filters.status);
-    }
-    if (filters?.role && filters.role !== "all") {
-      list = list.filter((e) => e.role === filters.role);
-    }
-    return list.sort((a, b) => {
-      if (a.status !== b.status) return a.status === "active" ? -1 : 1;
-      return fullName(a.firstName, a.lastName).localeCompare(fullName(b.firstName, b.lastName));
+    const search = filters?.search?.trim();
+    const { data } = await api.get<EmployeeRecord[]>("/employees", {
+      params: search ? { search } : undefined,
     });
-    // Backend: const { data } = await api.get<Employee[]>("/employees", { params: filters }); return data;
+    return data.map(mapEmployee);
   },
 
-  async getById(id: string): Promise<Employee | null> {
-    await delay(250);
-    const list = seed();
-    return list.find((e) => e.id === id) ?? null;
-    // Backend: const { data } = await api.get<Employee>(`/employees/${id}`); return data;
+  async getById(id: string): Promise<Employee> {
+    const { data } = await api.get<EmployeeRecord>(`/employees/${id}`);
+    return mapEmployee(data);
   },
 
-  async create(input: EmployeeInput): Promise<Employee> {
-    await delay(450);
-    const list = seed();
-    const emailExists = list.some((e) => e.email.toLowerCase() === input.email.toLowerCase());
-    if (emailExists) throw new Error("An employee with this email already exists.");
-    const employee: Employee = {
-      ...input,
-      id: uid("emp"),
-      employeeId: input.employeeId?.trim() || nextEmployeeCode(list),
-      avatarColor: input.avatarColor || pickColor(list.length),
+  async create(input: EmployeeCreateInput): Promise<EmployeeCreateResult> {
+    const body = {
+      employeeId: input.employeeId,
+      fullName: input.fullName,
+      email: input.email,
+      phone: input.phone,
+      department: input.department,
+      designation: input.designation,
+      ...(input.tempPassword ? { tempPassword: input.tempPassword } : {}),
     };
-    const next = [employee, ...list];
-    persist(next);
-    return employee;
-    // Backend: const { data } = await api.post<Employee>("/employees", input); return data;
+    const { data } = await api.post<{ employee: EmployeeRecord; temporaryPassword: string }>("/employees", body);
+    return { employee: mapEmployee(data.employee), temporaryPassword: data.temporaryPassword };
   },
 
-  async update(id: string, input: Partial<EmployeeInput>): Promise<Employee> {
-    await delay(400);
-    const list = seed();
-    const idx = list.findIndex((e) => e.id === id);
-    if (idx === -1) throw new Error("Employee not found.");
-    if (input.email) {
-      const emailExists = list.some((e) => e.id !== id && e.email.toLowerCase() === input.email!.toLowerCase());
-      if (emailExists) throw new Error("Another employee with this email already exists.");
-    }
-    const updated: Employee = { ...list[idx], ...input, id: list[idx].id, employeeId: list[idx].employeeId };
-    const next = [...list];
-    next[idx] = updated;
-    persist(next);
-    return updated;
-    // Backend: const { data } = await api.put<Employee>(`/employees/${id}`, input); return data;
+  async update(id: string, input: EmployeeUpdateInput): Promise<Employee> {
+    const body = {
+      ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+      ...(input.email !== undefined ? { email: input.email } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.department !== undefined ? { department: input.department } : {}),
+      ...(input.designation !== undefined ? { designation: input.designation } : {}),
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+    };
+    const { data } = await api.put<EmployeeRecord>(`/employees/${id}`, body);
+    return mapEmployee(data);
   },
 
   async setStatus(id: string, status: "active" | "inactive"): Promise<Employee> {
-    return this.update(id, { status });
-    // Backend: const { data } = await api.patch<Employee>(`/employees/${id}/status`, { status }); return data;
-  },
-
-  async remove(id: string): Promise<void> {
-    // We prefer deactivation; keep remove for completeness but UI will use deactivation.
-    await delay(300);
-    const list = seed().filter((e) => e.id !== id);
-    persist(list);
-    // Backend: await api.delete(`/employees/${id}`);
+    const { data } = await api.patch<EmployeeRecord>(`/employees/${id}/status`, {
+      isActive: status === "active",
+    });
+    return mapEmployee(data);
   },
 };
-
-const COLORS = ["#0f766e", "#2563eb", "#7c3aed", "#dc2626", "#ea580c", "#0891b2", "#be185d", "#4f46e5", "#059669", "#ca8a04"];
-function pickColor(i: number) {
-  return COLORS[i % COLORS.length];
-}

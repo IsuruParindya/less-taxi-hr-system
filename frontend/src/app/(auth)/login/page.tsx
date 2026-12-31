@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Car, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Input } from "@/components/ui/Input";
@@ -10,7 +10,6 @@ import { Alert } from "@/components/ui/Alert";
 
 function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { login, user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,17 +17,14 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const requestedNext = searchParams.get("next");
-  const next = requestedNext?.startsWith(user?.role === "admin" ? "/admin/" : "/employee/") &&
-    !requestedNext.startsWith("//") &&
-    !requestedNext.includes("\\")
-    ? requestedNext
-    : null;
-
   useEffect(() => {
     if (!user) return;
-    router.replace(next ?? (user.role === "admin" ? "/admin/dashboard" : "/employee/dashboard"));
-  }, [next, router, user]);
+    if (user.mustChangePassword) {
+      router.replace("/change-password");
+    } else {
+      router.replace(user.role === "admin" ? "/admin/employees" : "/employee/attendance");
+    }
+  }, [router, user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,17 +41,6 @@ function LoginForm() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillDemo = (role: "admin" | "employee") => {
-    if (role === "admin") {
-      setEmail("admin@lesstaxi.com");
-      setPassword("admin123");
-    } else {
-      setEmail("michael.chen@lesstaxi.com");
-      setPassword("employee123");
-    }
-    setError(null);
   };
 
   return (
@@ -119,32 +104,9 @@ function LoginForm() {
           </Button>
         </form>
 
-        <div className="mt-6 border-t border-slate-200 pt-5">
-          <div className="mb-3 flex items-center gap-2 text-xs font-medium text-slate-500">
-            <ShieldCheck className="h-4 w-4 text-teal-600" />
-            <span>Development-only demo accounts</span>
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => fillDemo("admin")}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:border-teal-300 hover:bg-teal-50"
-            >
-              <p className="text-xs font-semibold text-slate-800">Administrator</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">admin@lesstaxi.com</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo("employee")}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:border-teal-300 hover:bg-teal-50"
-            >
-              <p className="text-xs font-semibold text-slate-800">Employee</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">michael.chen@lesstaxi.com</p>
-            </button>
-          </div>
-          <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
-            Mock authentication for frontend development only. Real auth will be handled by the Express.js backend with secure credentials.
-          </p>
+        <div className="mt-6 flex items-center gap-2 border-t border-slate-200 pt-5 text-xs font-medium text-slate-500">
+          <ShieldCheck className="h-4 w-4 text-teal-600" />
+          <span>Your credentials are verified securely.</span>
         </div>
       </div>
 

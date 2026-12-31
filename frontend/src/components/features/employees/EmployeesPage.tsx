@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { Plus, Search, Pencil, UserX, UserCheck, Filter, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -37,49 +37,41 @@ export function EmployeesPage() {
 
   const [confirm, setConfirm] = useState<{ employee: Employee; action: "deactivate" | "activate" } | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     try {
       setLoading(true);
       setError(null);
-      const data = await employeeService.list();
-      setEmployees(data);
+      const query = search.trim();
+      const data = await employeeService.list(query ? { search: query } : undefined);
+      if (currentRequest === requestId.current) setEmployees(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load employees.");
+      if (currentRequest === requestId.current) {
+        setError(e instanceof Error ? e.message : "Failed to load employees.");
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  }, []);
+  }, [search]);
 
   useEffect(() => {
-    let mounted = true;
-    const run = async () => {
-      try {
-        const data = await employeeService.list();
-        if (!mounted) return;
-        setEmployees(data);
-      } catch (e) {
-        if (!mounted) return;
-        setError(e instanceof Error ? e.message : "Failed to load employees.");
-      } finally {
-        if (mounted) setLoading(false);
-      }
+    const timeout = window.setTimeout(() => void load(), search.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(timeout);
+      requestId.current += 1;
     };
-    void run();
-    return () => { mounted = false; };
-  }, []);
+  }, [load, search]);
 
   const filtered = useMemo(() => {
-    const q = search.toLowerCase().trim();
     return employees.filter((e) => {
-      const name = fullName(e.firstName, e.lastName).toLowerCase();
-      const matchesSearch = !q || name.includes(q) || e.email.toLowerCase().includes(q) || e.employeeId.toLowerCase().includes(q) || e.department.toLowerCase().includes(q) || e.position.toLowerCase().includes(q);
       const matchesDept = department === "all" || e.department === department;
       const matchesStatus = status === "all" || e.status === status;
       const matchesRole = role === "all" || e.role === role;
-      return matchesSearch && matchesDept && matchesStatus && matchesRole;
+      return matchesDept && matchesStatus && matchesRole;
     });
-  }, [employees, search, department, status, role]);
+  }, [employees, department, status, role]);
 
   const handleStatusToggle = async () => {
     if (!confirm) return;
@@ -189,9 +181,9 @@ export function EmployeesPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Search className="h-5 w-5" />}
-          title={employees.length === 0 ? "No employees yet" : "No employees match your filters"}
-          description={employees.length === 0 ? "Add your first employee to get started." : "Try adjusting your search or filter criteria."}
-          action={employees.length === 0 ? <Link href="/admin/employees/new"><Button><Plus className="h-4 w-4" /> Add employee</Button></Link> : <Button variant="outline" onClick={clearFilters}>Clear filters</Button>}
+          title={employees.length === 0 && !search.trim() ? "No employees yet" : "No employees match your filters"}
+          description={employees.length === 0 && !search.trim() ? "Add your first employee to get started." : "Try adjusting your search or filter criteria."}
+          action={employees.length === 0 && !search.trim() ? <Link href="/admin/employees/new"><Button><Plus className="h-4 w-4" /> Add employee</Button></Link> : <Button variant="outline" onClick={clearFilters}>Clear filters</Button>}
         />
       ) : (
         <Card>

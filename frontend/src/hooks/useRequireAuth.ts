@@ -17,10 +17,18 @@ export function useRequireAuth(allowedRoles?: Array<"admin" | "employee">) {
       return;
     }
     hadSession.current = true;
+    if (user.mustChangePassword) {
+      router.replace("/change-password");
+      return;
+    }
     if (allowedRoles && !allowedRoles.includes(user.role)) {
       router.replace(user.role === "admin" ? "/admin/dashboard" : "/employee/dashboard");
     }
   }, [user, isLoading, router, pathname, allowedRoles]);
 
-  return { user, isLoading, isAuthorized: !!user && (!allowedRoles || allowedRoles.includes(user.role)) };
+  return {
+    user,
+    isLoading,
+    isAuthorized: !!user && !user.mustChangePassword && (!allowedRoles || allowedRoles.includes(user.role)),
+  };
 }

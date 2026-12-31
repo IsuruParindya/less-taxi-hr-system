@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Download, Calendar, Clock, Users, TrendingUp } from "lucide-react";
+import { BarChart3, Calendar, Clock, Download, TrendingUp, Users } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "@/context/AuthContext";
 import { attendanceService } from "@/services/attendanceService";
-import type { MonthlyReportRow } from "@/types";
+import { employeeService } from "@/services/employeeService";
+import type { Employee, MonthlyAttendanceReport } from "@/types";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
@@ -13,8 +15,7 @@ import { Alert } from "@/components/ui/Alert";
 import { PageLoading } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatCard } from "@/components/ui/StatCard";
-import { formatMinutes } from "@/lib/utils";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { formatDate, formatMinutes, formatTime, fullName } from "@/lib/utils";
 
 const MONTHS = [
   { value: "1", label: "January" }, { value: "2", label: "February" }, { value: "3", label: "March" },
@@ -26,93 +27,144 @@ const MONTHS = [
 export function ReportsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeeId, setEmployeeId] = useState("");
+  const [employeesLoading, setEmployeesLoading] = useState(true);
+  const [employeesError, setEmployeesError] = useState<string | null>(null);
   const [month, setMonth] = useState(String(new Date().getMonth() + 1));
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [rows, setRows] = useState<MonthlyReportRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<MonthlyAttendanceReport | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const years = useMemo(() => {
-    const y = new Date().getFullYear();
-    return [y, y - 1, y - 2].map((v) => ({ value: String(v), label: String(v) }));
+    const currentYear = new Date().getFullYear();
+    return [currentYear, currentYear - 1, currentYear - 2].map((value) => ({
+      value: String(value),
+      label: String(value),
+    }));
   }, []);
 
   useEffect(() => {
     let mounted = true;
-    const run = async () => {
-      try {
-        const report = await attendanceService.getMonthlyReport(Number(year), Number(month));
-        if (!mounted) return;
-        setRows(report);
-      } catch (e) {
-        if (!mounted) return;
-        setError(e instanceof Error ? e.message : "Failed to load report.");
-      } finally {
-        if (mounted) setLoading(false);
-      }
+    if (!isAdmin) return;
+
+    const timeout = window.setTimeout(() => {
+      setEmployeesLoading(true);
+      setEmployeesError(null);
+      employeeService
+        .list()
+        .then((data) => {
+          if (!mounted) return;
+          setEmployees(data);
+          setEmployeeId((current) => (data.some((employee) => employee.id === current) ? current : data[0]?.id || ""));
+        })
+        .catch((error) => {
+          if (mounted) setEmployeesError(error instanceof Error ? error.message : "Failed to load employees.");
+        })
+        .finally(() => {
+          if (mounted) setEmployeesLoading(false);
+        });
+    }, 0);
+
+    return () => {
+      mounted = false;
+      window.clearTimeout(timeout);
     };
-    void run();
-    return () => { mounted = false; };
-  }, [month, year]);
+  }, [isAdmin]);
 
-  const visibleRows = useMemo(() => {
-    if (isAdmin) return rows;
-    // employee sees only their own row
-    return rows.filter((r) => r.employeeId === user?.id);
-  }, [rows, isAdmin, user]);
+  const requestedMonth = `${year}-${month.padStart(2, "0")}`;
 
-  const totals = useMemo(() => {
-    const totalMinutes = visibleRows.reduce((s, r) => s + r.totalMinutes, 0);
-    const totalDays = visibleRows.reduce((s, r) => s + r.totalDays, 0);
-    const totalSessions = visibleRows.reduce((s, r) => s + r.sessionsCount, 0);
-    const activeWithAttendance = visibleRows.filter((r) => r.totalDays > 0).length;
-    return { totalMinutes, totalDays, totalSessions, activeWithAttendance };
-  }, [visibleRows]);
+  useEffect(() => {
+    let mounted = true;
+    if (!employeeId) {
+      return () => {
+        mounted = false;
+      };
+    }
 
-  const chartData = useMemo(() => {
-    return visibleRows
-      .filter((r) => r.totalHours > 0)
-      .slice(0, 8)
-      .map((r) => ({
-        name: r.employeeName.split(" ")[0],
-        hours: r.totalHours,
-        fullName: r.employeeName,
-      }));
-  }, [visibleRows]);
+    const timeout = window.setTimeout(() => {
+      setReportLoading(true);
+      setReportError(null);
+      setReport(null);
+      attendanceService
+        .getMonthlyReport(employeeId, requestedMonth)
+        .then((data) => {
+          if (mounted) setReport(data);
+        })
+        .catch((error) => {
+          if (mounted) setReportError(error instanceof Error ? error.message : "Failed to load report.");
+        })
+        .finally(() => {
+          if (mounted) setReportLoading(false);
+        });
+    }, 0);
+
+    return () => {
+      mounted = false;
+      window.clearTimeout(timeout);
+    };
+  }, [employeeId, requestedMonth]);
+
+  const selectedEmployee = employees.find((employee) => employee.id === employeeId);
+  const dailyReport = report?.dailyReport ?? [];
+  const hasAttendance = dailyReport.some((day) => day.sessions.length > 0 || day.totalHours > 0);
+  const totalDays = dailyReport.filter((day) => day.sessions.length > 0 || day.totalHours > 0).length;
+  const totalSessions = dailyReport.reduce((total, day) => total + day.sessions.length, 0);
+  const totalHours = report?.totalMonthlyHours ?? 0;
+  const totalMinutes = Math.round(totalHours * 60);
+  const averageHoursPerDay = totalDays > 0 ? totalHours / totalDays : 0;
+
+  const chartData = dailyReport
+    .filter((day) => day.totalHours > 0)
+    .map((day) => ({
+      day: Number(day.date.slice(-2)),
+      hours: day.totalHours,
+      date: formatDate(day.date),
+    }));
 
   const handleExport = () => {
-    const header = ["Employee", "Department", "Days Worked", "Sessions", "Total Minutes", "Total Hours", "Avg Hours/Day"];
-    const lines = visibleRows.map((r) => [
-      r.employeeName,
-      r.department,
-      r.totalDays,
-      r.sessionsCount,
-      r.totalMinutes,
-      r.totalHours,
-      r.averageHoursPerDay,
+    if (!report || !selectedEmployee) return;
+    const header = ["Employee", "Employee ID", "Department", "Date", "Sessions", "Total Hours"];
+    const lines = report.dailyReport.map((day) => [
+      fullName(selectedEmployee.firstName, selectedEmployee.lastName),
+      selectedEmployee.employeeId,
+      selectedEmployee.department,
+      day.date,
+      day.sessions.length,
+      day.totalHours,
     ]);
-    const csv = [header, ...lines].map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = [header, ...lines]
+      .map((line) => line.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `lesstaxi-attendance-report-${year}-${month.padStart(2, "0")}.csv`;
-    a.click();
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `lesstaxi-attendance-${selectedEmployee.employeeId}-${requestedMonth}.csv`;
+    anchor.click();
     URL.revokeObjectURL(url);
   };
 
-  const monthLabel = MONTHS.find((m) => m.value === month)?.label || month;
+  const monthLabel = MONTHS.find((item) => item.value === month)?.label || month;
 
-  if (!isAdmin && !user) return null;
+  if (!user) return null;
+  if (!isAdmin) {
+    return (
+      <div>
+        <PageHeader title="Monthly Reports" description="Review monthly attendance totals and working hours." />
+        <Alert variant="warning" title="Access restricted" message="Only administrators can view attendance reports." />
+      </div>
+    );
+  }
 
   return (
     <div>
       <PageHeader
         title="Monthly Reports"
-        description={isAdmin ? "Review monthly attendance totals and working hours by employee." : "View your monthly attendance summary."}
+        description="Review monthly attendance totals and working hours by employee."
         action={
-          <Button variant="outline" onClick={handleExport} disabled={visibleRows.length === 0}>
+          <Button variant="outline" onClick={handleExport} disabled={!report || !hasAttendance}>
             <Download className="h-4 w-4" /> Export CSV
           </Button>
         }
@@ -122,37 +174,59 @@ export function ReportsPage() {
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm font-medium text-slate-800">Report period</p>
-            <p className="mt-1 text-sm text-slate-500">Select a month and year to generate the attendance summary.</p>
+            <p className="mt-1 text-sm text-slate-500">Select an employee, month, and year for the attendance summary.</p>
           </div>
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <div className="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-3">
+            <div className="w-full sm:min-w-60">
+              <Select
+                label="Employee"
+                value={employeeId}
+                onChange={(event) => setEmployeeId(event.target.value)}
+                placeholder={employees.length ? "Select employee" : "No employees available"}
+                disabled={employeesLoading || employees.length === 0}
+                options={employees.map((employee) => ({
+                  value: employee.id,
+                  label: `${fullName(employee.firstName, employee.lastName)} (${employee.employeeId})`,
+                }))}
+              />
+            </div>
             <div className="w-full sm:w-44">
-              <Select label="Month" value={month} onChange={(e) => setMonth(e.target.value)} options={MONTHS} />
+              <Select label="Month" value={month} onChange={(event) => setMonth(event.target.value)} options={MONTHS} />
             </div>
             <div className="w-full sm:w-32">
-              <Select label="Year" value={year} onChange={(e) => setYear(e.target.value)} options={years} />
+              <Select label="Year" value={year} onChange={(event) => setYear(event.target.value)} options={years} />
             </div>
           </div>
         </div>
       </Card>
 
-      {error && <Alert variant="error" title="Failed to load report" message={error} className="mb-6" />}
+      {employeesError && <Alert variant="error" title="Failed to load employees" message={employeesError} className="mb-6" />}
+      {reportError && <Alert variant="error" title="Failed to load report" message={reportError} className="mb-6" />}
 
-      {loading ? (
+      {employeesLoading ? (
+        <PageLoading message="Loading employees..." />
+      ) : employeesError ? null : employees.length === 0 ? (
+        <EmptyState icon={<Users className="h-5 w-5" />} title="No employees yet" description="Add employees before generating an attendance report." />
+      ) : !employeeId ? (
+        <EmptyState icon={<Users className="h-5 w-5" />} title="Select an employee" description="Choose an employee to view their monthly attendance." />
+      ) : reportLoading ? (
         <PageLoading message="Generating report..." />
-      ) : (
+      ) : report ? (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Employees Reported" value={visibleRows.length} icon={<Users className="h-5 w-5" />} hint={`${totals.activeWithAttendance} with attendance`} tone="teal" />
-            <StatCard label="Total Days Worked" value={totals.totalDays} icon={<Calendar className="h-5 w-5" />} hint={`In ${monthLabel} ${year}`} tone="blue" />
-            <StatCard label="Total Hours" value={Math.round((totals.totalMinutes / 60) * 10) / 10} icon={<Clock className="h-5 w-5" />} hint={formatMinutes(totals.totalMinutes)} tone="amber" />
-            <StatCard label="Total Sessions" value={totals.totalSessions} icon={<TrendingUp className="h-5 w-5" />} hint="Clock-in sessions recorded" tone="slate" />
+            <StatCard label="Days Worked" value={totalDays} icon={<Calendar className="h-5 w-5" />} hint={`In ${monthLabel} ${year}`} tone="blue" />
+            <StatCard label="Total Hours" value={Number(totalHours.toFixed(2))} icon={<Clock className="h-5 w-5" />} hint={formatMinutes(totalMinutes)} tone="amber" />
+            <StatCard label="Total Sessions" value={totalSessions} icon={<TrendingUp className="h-5 w-5" />} hint="Clock-in sessions recorded" tone="slate" />
+            <StatCard label="Daily Average" value={Number(averageHoursPerDay.toFixed(2))} icon={<Users className="h-5 w-5" />} hint="Hours per day worked" tone="teal" />
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
             <Card className="xl:col-span-2">
               <CardHeader>
-                <CardTitle>Hours by Employee</CardTitle>
-                <p className="mt-1 text-sm text-slate-500">Total working hours for {monthLabel} {year}.</p>
+                <CardTitle>Daily Hours</CardTitle>
+                <p className="mt-1 text-sm text-slate-500">
+                  {selectedEmployee ? fullName(selectedEmployee.firstName, selectedEmployee.lastName) : "Employee"} · {monthLabel} {year}
+                </p>
               </CardHeader>
               <CardContent>
                 {chartData.length === 0 ? (
@@ -162,13 +236,13 @@ export function ReportsPage() {
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                        <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                        <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
                         <YAxis tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
                         <Tooltip
                           cursor={{ fill: "#f1f5f9" }}
                           contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 12 }}
                           formatter={(value) => [`${value ?? 0} hrs`, "Total hours"]}
-                          labelFormatter={(_, payload) => (payload?.[0]?.payload?.fullName as string) || ""}
+                          labelFormatter={(_, payload) => payload?.[0]?.payload?.date || ""}
                         />
                         <Bar dataKey="hours" radius={[6, 6, 0, 0]} maxBarSize={56}>
                           {chartData.map((_, index) => (
@@ -189,19 +263,16 @@ export function ReportsPage() {
               </CardHeader>
               <CardContent>
                 <dl className="space-y-4">
-                  <SummaryRow label="Reporting period" value={`${monthLabel} ${year}`} />
-                  <SummaryRow label="Employees in report" value={String(visibleRows.length)} />
-                  <SummaryRow label="Employees with attendance" value={String(totals.activeWithAttendance)} />
-                  <SummaryRow label="Total sessions" value={String(totals.totalSessions)} />
-                  <SummaryRow label="Total tracked time" value={formatMinutes(totals.totalMinutes)} />
-                  <SummaryRow
-                    label="Average per active employee"
-                    value={totals.activeWithAttendance > 0 ? formatMinutes(Math.round(totals.totalMinutes / totals.activeWithAttendance)) : "0m"}
-                  />
+                  <SummaryRow label="Employee" value={selectedEmployee ? fullName(selectedEmployee.firstName, selectedEmployee.lastName) : "—"} />
+                  <SummaryRow label="Department" value={selectedEmployee?.department || "—"} />
+                  <SummaryRow label="Days worked" value={String(totalDays)} />
+                  <SummaryRow label="Total sessions" value={String(totalSessions)} />
+                  <SummaryRow label="Total tracked time" value={formatMinutes(totalMinutes)} />
+                  <SummaryRow label="Total hours" value={`${totalHours.toFixed(2)} hrs`} />
                 </dl>
                 <div className="mt-6 rounded-lg bg-teal-50 p-4 text-sm text-teal-900">
                   <p className="font-medium">Report note</p>
-                  <p className="mt-1 text-teal-800/80">This report is generated from attendance records (mock data in development). When connected to the backend, it will reflect live MongoDB data.</p>
+                  <p className="mt-1 text-teal-800/80">This report reflects attendance records from the live system.</p>
                 </div>
               </CardContent>
             </Card>
@@ -210,48 +281,49 @@ export function ReportsPage() {
           <Card className="mt-6">
             <CardHeader>
               <CardTitle>Employee Monthly Breakdown</CardTitle>
-              <p className="mt-1 text-sm text-slate-500">Detailed attendance totals per employee for the selected period.</p>
+              <p className="mt-1 text-sm text-slate-500">Daily attendance sessions for {monthLabel} {year}.</p>
             </CardHeader>
             <CardContent className="p-0">
-              {visibleRows.length === 0 ? (
+              {!hasAttendance ? (
                 <div className="p-6">
-                  <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="No report data" description="No employees found for this report." />
+                  <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="No attendance records for this month" description="No daily sessions are available for this reporting period." />
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[760px] text-left text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-5 py-3 font-semibold">Employee</th>
-                        <th className="px-5 py-3 font-semibold">Department</th>
-                        <th className="px-5 py-3 font-semibold">Days Worked</th>
+                        <th className="px-5 py-3 font-semibold">Date</th>
                         <th className="px-5 py-3 font-semibold">Sessions</th>
-                        <th className="px-5 py-3 font-semibold">Total Time</th>
-                        <th className="px-5 py-3 font-semibold">Total Hours</th>
-                        <th className="px-5 py-3 font-semibold">Avg / Day</th>
+                        <th className="px-5 py-3 font-semibold">Check in / out</th>
+                        <th className="px-5 py-3 font-semibold">Total hours</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {visibleRows.map((r) => (
-                        <tr key={r.employeeId} className="hover:bg-slate-50/60">
-                          <td className="px-5 py-3 font-medium text-slate-900">{r.employeeName}</td>
-                          <td className="px-5 py-3 text-slate-600">{r.department}</td>
-                          <td className="px-5 py-3 text-slate-700">{r.totalDays}</td>
-                          <td className="px-5 py-3 text-slate-700">{r.sessionsCount}</td>
-                          <td className="px-5 py-3 text-slate-700">{formatMinutes(r.totalMinutes)}</td>
-                          <td className="px-5 py-3 font-medium text-slate-900">{r.totalHours}</td>
-                          <td className="px-5 py-3 text-slate-700">{r.averageHoursPerDay} hrs</td>
+                      {dailyReport.map((day) => (
+                        <tr key={day.date} className="hover:bg-slate-50/60">
+                          <td className="px-5 py-3 font-medium text-slate-900 whitespace-nowrap">{formatDate(day.date)}</td>
+                          <td className="px-5 py-3 text-slate-700">{day.sessions.length}</td>
+                          <td className="px-5 py-3 text-slate-700">
+                            <div className="space-y-1">
+                              {day.sessions.map((session) => (
+                                <p key={session.id} className="whitespace-nowrap">
+                                  {formatTime(session.checkIn)} – {session.checkOut ? formatTime(session.checkOut) : "In progress"}
+                                </p>
+                              ))}
+                              {day.sessions.length === 0 && "—"}
+                            </div>
+                          </td>
+                          <td className="px-5 py-3 font-medium text-slate-900">{day.totalHours.toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot className="border-t border-slate-200 bg-slate-50">
                       <tr>
-                        <td className="px-5 py-3 font-semibold text-slate-900" colSpan={2}>Totals</td>
-                        <td className="px-5 py-3 font-semibold text-slate-900">{totals.totalDays}</td>
-                        <td className="px-5 py-3 font-semibold text-slate-900">{totals.totalSessions}</td>
-                        <td className="px-5 py-3 font-semibold text-slate-900">{formatMinutes(totals.totalMinutes)}</td>
-                        <td className="px-5 py-3 font-semibold text-slate-900">{Math.round((totals.totalMinutes / 60) * 100) / 100}</td>
+                        <td className="px-5 py-3 font-semibold text-slate-900">Totals</td>
+                        <td className="px-5 py-3 font-semibold text-slate-900">{totalSessions}</td>
                         <td className="px-5 py-3 text-slate-500">—</td>
+                        <td className="px-5 py-3 font-semibold text-slate-900">{totalHours.toFixed(2)}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -260,7 +332,7 @@ export function ReportsPage() {
             </CardContent>
           </Card>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

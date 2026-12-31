@@ -57,7 +57,7 @@ export function Sidebar({
       {open && <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={onClose} aria-hidden="true" />}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -105,10 +105,10 @@ export function Sidebar({
           {user && (
             <div className="mb-3 flex items-center gap-3 px-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">
-                {user.name.split(" ").map((n) => n[0]).slice(0, 2).join("")}
+                {user.fullName.split(" ").map((n) => n[0]).slice(0, 2).join("")}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
+                <p className="truncate text-sm font-medium text-slate-900">{user.fullName}</p>
                 <p className="truncate text-xs text-slate-500 capitalize">{user.role}</p>
               </div>
             </div>

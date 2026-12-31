@@ -121,7 +121,7 @@ export function EmployeesPage() {
         title="Employees"
         description="Manage employee profiles, roles, and account status."
         action={
-          <Link href="/employees/new">
+          <Link href="/admin/employees/new">
             <Button><Plus className="h-4 w-4" /> Add employee</Button>
           </Link>
         }
@@ -191,7 +191,7 @@ export function EmployeesPage() {
           icon={<Search className="h-5 w-5" />}
           title={employees.length === 0 ? "No employees yet" : "No employees match your filters"}
           description={employees.length === 0 ? "Add your first employee to get started." : "Try adjusting your search or filter criteria."}
-          action={employees.length === 0 ? <Link href="/employees/new"><Button><Plus className="h-4 w-4" /> Add employee</Button></Link> : <Button variant="outline" onClick={clearFilters}>Clear filters</Button>}
+          action={employees.length === 0 ? <Link href="/admin/employees/new"><Button><Plus className="h-4 w-4" /> Add employee</Button></Link> : <Button variant="outline" onClick={clearFilters}>Clear filters</Button>}
         />
       ) : (
         <Card>
@@ -220,7 +220,9 @@ export function EmployeesPage() {
                     <div className="flex items-center gap-3">
                       <Avatar firstName={emp.firstName} lastName={emp.lastName} color={emp.avatarColor} size="sm" />
                       <div>
-                        <p className="font-medium text-slate-900">{fullName(emp.firstName, emp.lastName)}</p>
+                        <Link href={`/admin/employees/${emp.id}`} className="font-medium text-slate-900 hover:text-teal-700">
+                          {fullName(emp.firstName, emp.lastName)}
+                        </Link>
                         <p className="text-xs text-slate-500">{emp.email}</p>
                       </div>
                     </div>
@@ -232,7 +234,7 @@ export function EmployeesPage() {
                   <TD><Badge variant={emp.status === "active" ? "success" : "muted"} className="capitalize">{emp.status}</Badge></TD>
                   <TD>
                     <div className="flex items-center justify-end gap-2">
-                      <Link href={`/employees/${emp.id}/edit`}>
+                      <Link href={`/admin/employees/${emp.id}/edit`}>
                         <Button variant="outline" size="sm" aria-label={`Edit ${emp.firstName}`}>
                           <Pencil className="h-3.5 w-3.5" /> Edit
                         </Button>

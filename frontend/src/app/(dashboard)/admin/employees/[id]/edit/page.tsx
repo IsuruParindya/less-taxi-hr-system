@@ -63,7 +63,7 @@ export default function EditEmployeePage() {
 
   const handleSubmit = async (values: EmployeeFormValues) => {
     await employeeService.update(employee.id, values);
-    router.push("/employees?updated=1");
+    router.push("/admin/employees?updated=1");
   };
 
   return (

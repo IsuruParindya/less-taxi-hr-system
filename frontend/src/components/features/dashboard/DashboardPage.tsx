@@ -175,7 +175,7 @@ function AdminDashboard({ employees, todayRecords }: { employees: Employee[]; to
             <p className="mt-1 text-sm text-slate-500">Common tasks for administrators.</p>
           </CardHeader>
           <CardContent className="space-y-3">
-            <QuickAction href="/employees/new" title="Add new employee" description="Create an employee profile" icon={<Users className="h-4 w-4" />} />
+            <QuickAction href="/admin/employees/new" title="Add new employee" description="Create an employee profile" icon={<Users className="h-4 w-4" />} />
             <QuickAction href="/admin/employees" title="Manage employees" description="View, edit, or deactivate staff" icon={<UserCheck className="h-4 w-4" />} />
             <QuickAction href="/admin/attendance-reports" title="Review attendance" description="Track daily clock-ins and sessions" icon={<Clock className="h-4 w-4" />} />
             <QuickAction href="/admin/attendance-reports" title="Monthly reports" description="View hours and attendance summaries" icon={<TrendingUp className="h-4 w-4" />} />

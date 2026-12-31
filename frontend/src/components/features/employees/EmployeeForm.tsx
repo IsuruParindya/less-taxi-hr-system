@@ -156,7 +156,7 @@ export function EmployeeForm({
       </Card>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={() => router.push("/employees")} disabled={loading}>
+        <Button type="button" variant="outline" onClick={() => router.push("/admin/employees")} disabled={loading}>
           Cancel
         </Button>
         <Button type="submit" loading={loading}>

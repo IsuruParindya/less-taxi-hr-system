@@ -5,14 +5,9 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 
 const titles: Record<string, string> = {
-  "/dashboard": "Dashboard",
-  "/employees": "Employees",
-  "/employees/new": "Add Employee",
-  "/attendance": "Attendance",
-  "/reports": "Reports",
-  "/profile": "My Profile",
   "/admin/dashboard": "Dashboard",
   "/admin/employees": "Employees",
+  "/admin/employees/new": "Add Employee",
   "/admin/attendance-reports": "Attendance Reports",
   "/employee/dashboard": "Dashboard",
   "/employee/attendance": "Attendance",
@@ -20,8 +15,8 @@ const titles: Record<string, string> = {
 
 function getTitle(pathname: string): string {
   if (titles[pathname]) return titles[pathname];
-  if (pathname.includes("/employees/") && pathname.endsWith("/edit")) return "Edit Employee";
-  if (pathname.includes("/employees/")) return "Employee Details";
+  if (pathname.endsWith("/edit") && pathname.includes("/admin/employees/")) return "Edit Employee";
+  if (pathname.startsWith("/admin/employees/")) return "Employee Profile";
   return "LessTaxi HR";
 }
 

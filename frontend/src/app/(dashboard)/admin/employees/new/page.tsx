@@ -25,8 +25,7 @@ export default function NewEmployeePage() {
   const handleSubmit = async (values: EmployeeFormValues) => {
     await employeeService.create(values);
     setNotice("Employee created successfully.");
-    // brief pause then redirect so user sees context; but we redirect immediately for speed
-    router.push("/employees?created=1");
+    router.push("/admin/employees?created=1");
   };
 
   return (

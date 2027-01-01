@@ -8,7 +8,14 @@ const employeeRoutes = require("./routes/employees");
 const attendanceRoutes = require("./routes/attendance");
 
 const app = express();
-app.use(cors({ origin: "http://localhost:3000" }));
+app.use(
+  cors({
+    origin: [
+      "http://localhost:3000",
+      "https://less-taxi-hr-system.vercel.app",
+    ],
+  })
+);
 app.use(express.json());
 
 app.get("/api/health", (req, res) => res.json({ ok: true }));

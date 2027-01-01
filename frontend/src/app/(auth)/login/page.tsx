@@ -119,7 +119,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-white to-teal-50/40 px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-linear-to-br from-slate-50 via-white to-teal-50/40 px-4 py-10">
       <Suspense fallback={<div className="text-sm text-slate-500">Loading...</div>}>
         <LoginForm />
       </Suspense>

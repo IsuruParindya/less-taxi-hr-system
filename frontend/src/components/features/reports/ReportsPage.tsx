@@ -37,15 +37,18 @@ export function ReportsPage() {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
+  // Add years to the dropdown options
   const years = useMemo(() => {
     const currentYear = new Date().getFullYear();
-    return [currentYear, currentYear - 1, currentYear - 2].map((value) => ({
+    return [currentYear + 1, currentYear, currentYear - 1, currentYear - 2].map((value) => ({
       value: String(value),
       label: String(value),
     }));
   }, []);
 
+  // Load employee list for the dropdown (admin only)
   useEffect(() => {
+    // Guard against setting state after the component unmounts
     let mounted = true;
     if (!isAdmin) return;
 
@@ -73,6 +76,7 @@ export function ReportsPage() {
     };
   }, [isAdmin]);
 
+  // Format as YYYY-MM to match the backend API query parameter
   const requestedMonth = `${year}-${month.padStart(2, "0")}`;
 
   useEffect(() => {
@@ -115,6 +119,7 @@ export function ReportsPage() {
   const totalMinutes = Math.round(totalHours * 60);
   const averageHoursPerDay = totalDays > 0 ? totalHours / totalDays : 0;
 
+  // Exclude days with 0 hours so the bar chart only shows worked days
   const chartData = dailyReport
     .filter((day) => day.totalHours > 0)
     .map((day) => ({
@@ -123,6 +128,7 @@ export function ReportsPage() {
       date: formatDate(day.date),
     }));
 
+  // Escape double quotes and trigger a browser download of the monthly CSV
   const handleExport = () => {
     if (!report || !selectedEmployee) return;
     const header = ["Employee", "Employee ID", "Department", "Date", "Sessions", "Total Hours"];
@@ -176,8 +182,8 @@ export function ReportsPage() {
             <p className="text-sm font-medium text-slate-800">Report period</p>
             <p className="mt-1 text-sm text-slate-500">Select an employee, month, and year for the attendance summary.</p>
           </div>
-          <div className="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-3">
-            <div className="w-full sm:min-w-60">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+            <div className="w-full sm:w-64">
               <Select
                 label="Employee"
                 value={employeeId}
@@ -190,10 +196,10 @@ export function ReportsPage() {
                 }))}
               />
             </div>
-            <div className="w-full sm:w-44">
+            <div className="w-full sm:w-40">
               <Select label="Month" value={month} onChange={(event) => setMonth(event.target.value)} options={MONTHS} />
             </div>
-            <div className="w-full sm:w-32">
+            <div className="w-full sm:w-28">
               <Select label="Year" value={year} onChange={(event) => setYear(event.target.value)} options={years} />
             </div>
           </div>
@@ -213,6 +219,7 @@ export function ReportsPage() {
         <PageLoading message="Generating report..." />
       ) : report ? (
         <>
+          {/* Summary stat cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Days Worked" value={totalDays} icon={<Calendar className="h-5 w-5" />} hint={`In ${monthLabel} ${year}`} tone="blue" />
             <StatCard label="Total Hours" value={Number(totalHours.toFixed(2))} icon={<Clock className="h-5 w-5" />} hint={formatMinutes(totalMinutes)} tone="amber" />
@@ -220,6 +227,7 @@ export function ReportsPage() {
             <StatCard label="Daily Average" value={Number(averageHoursPerDay.toFixed(2))} icon={<Users className="h-5 w-5" />} hint="Hours per day worked" tone="teal" />
           </div>
 
+          {/* Daily hours bar chart + period summary */}
           <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
             <Card className="xl:col-span-2">
               <CardHeader>

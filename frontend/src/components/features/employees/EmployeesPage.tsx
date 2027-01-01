@@ -37,6 +37,7 @@ export function EmployeesPage() {
 
   const [confirm, setConfirm] = useState<{ employee: Employee; action: "deactivate" | "activate" } | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  // Ignore stale API responses when the user types quickly
   const requestId = useRef(0);
 
   const load = useCallback(async () => {
@@ -46,6 +47,7 @@ export function EmployeesPage() {
       setError(null);
       const query = search.trim();
       const data = await employeeService.list(query ? { search: query } : undefined);
+      // Only update state if this is still the latest request
       if (currentRequest === requestId.current) setEmployees(data);
     } catch (e) {
       if (currentRequest === requestId.current) {
@@ -56,6 +58,7 @@ export function EmployeesPage() {
     }
   }, [search]);
 
+  // Debounce search requests by 250ms to avoid spamming the API
   useEffect(() => {
     const timeout = window.setTimeout(() => void load(), search.trim() ? 250 : 0);
     return () => {
@@ -64,6 +67,7 @@ export function EmployeesPage() {
     };
   }, [load, search]);
 
+  // Apply department, status, and role filters client-side
   const filtered = useMemo(() => {
     return employees.filter((e) => {
       const matchesDept = department === "all" || e.department === department;
@@ -73,6 +77,7 @@ export function EmployeesPage() {
     });
   }, [employees, department, status, role]);
 
+  // Toggle active/inactive instead of deleting so attendance history is preserved
   const handleStatusToggle = async () => {
     if (!confirm) return;
     setActionLoading(true);
@@ -121,6 +126,7 @@ export function EmployeesPage() {
 
       {notice && <Alert variant={notice.type} message={notice.message} className="mb-4" onClose={() => setNotice(null)} />}
 
+      {/* Search & filter controls */}
       <Card className="mb-6">
         <div className="border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2 text-sm font-medium text-slate-800">

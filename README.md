@@ -125,7 +125,7 @@ Open `http://localhost:3000` in your browser.
 
 ## Test Credentials
 
-> **Note:** Replace the employee credentials below with a real test account you created in your deployed/local database before submitting.
+> **Note:** These are test accounts for reviewing the application.
 
 | Role | Email | Password |
 | :--- | :--- | :--- |

@@ -138,7 +138,7 @@ export function EmployeesPage() {
           <div className="xl:col-span-2">
             <Input
               label="Search"
-              placeholder="Search by name, email, ID, department..."
+              placeholder="Search by name"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

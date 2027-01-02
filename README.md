@@ -93,7 +93,7 @@ NEXT_PUBLIC_API_URL=http://localhost:5000/api
 
 ### 1. Clone the repository
 ```bash
-git clone <your-github-repo-url>
+git clone https://github.com/IsuruParindya/less-taxi-hr-system
 cd less-taxi-hr-system
 ```
 
@@ -130,7 +130,8 @@ Open `http://localhost:3000` in your browser.
 | Role | Email | Password |
 | :--- | :--- | :--- |
 | **Admin** | `admin@lesstaxi.com` | `Admin1234` |
-| **Employee** | `kasun.perera@lesstaxi.com` | *(Insert your test employee password)* |
+| **Employee** | `kavindi.jayasinghe@lesstaxi.com` | `Kavindi123#` |
+| **Employee** | `mihashi.ranasinghe@lesstaxi.com` | `Mihashi123#` |
 
 ---
 

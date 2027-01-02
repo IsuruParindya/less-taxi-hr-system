@@ -163,9 +163,10 @@ Open `http://localhost:3000` in your browser.
 
 ---
 
-## Deployment
+## Live Deployment
 
-- **Frontend:** Recommended on [Vercel](https://vercel.com/) (set `NEXT_PUBLIC_API_URL` to your deployed backend URL).
-- **Backend:** Recommended on [Render](https://render.com/) (set `PORT`, `MONGODB_URI`, and `JWT_SECRET`).
+- **Frontend (Vercel):** https://less-taxi-hr-system.vercel.app
+- **Backend (SnapDeploy):** https://less-taxi-hr-system-d0389.containers.snapdeploy.app/api
+- **Health Check:** https://less-taxi-hr-system-d0389.containers.snapdeploy.app/api/health
 
-*(Live URLs will be added here once deployed.)*
+> **Note:** The backend runs on a free-tier container that sleeps after inactivity. If the first login request shows a Network Error, please open the `/api/health` link above for ~60 seconds to wake the container up, then try again.
